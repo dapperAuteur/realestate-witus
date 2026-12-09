@@ -43,8 +43,12 @@ export const env = {
   WITUS_OIDC_CLIENT_SECRET: process.env.WITUS_OIDC_CLIENT_SECRET,
   WITUS_OIDC_DISCOVERY_URL: process.env.WITUS_OIDC_DISCOVERY_URL,
 
-  WITUS_INBOX_URL: process.env.WITUS_INBOX_URL,
-  WITUS_INBOX_HMAC_SECRET: process.env.WITUS_INBOX_HMAC_SECRET,
+  // WitUS Inbox (src/lib/witus-inbox.ts). Same names as the other ecosystem senders.
+  // The Inbox owns all three values: the URL is its /api/ingest endpoint, and the slug
+  // and secret must match an entry in its INGEST_SOURCES. Unset = inert, nothing is sent.
+  INBOX_INGEST_URL: process.env.INBOX_INGEST_URL,
+  INBOX_INGEST_SECRET: process.env.INBOX_INGEST_SECRET,
+  INBOX_SOURCE_SLUG: process.env.INBOX_SOURCE_SLUG,
   OUTBOX_URL: process.env.OUTBOX_URL,
   OUTBOX_HMAC_SECRET: process.env.OUTBOX_HMAC_SECRET,
   OUTBOX_TRIGGER_ENABLED: process.env.OUTBOX_TRIGGER_ENABLED === "true",
@@ -76,7 +80,9 @@ export const hasDatabase = Boolean(env.DATABASE_URL);
 export const hasMailgun = Boolean(env.MAILGUN_API_KEY && env.MAILGUN_DOMAIN);
 export const hasStripePlatform = Boolean(env.STRIPE_SECRET_KEY);
 export const hasVercelDomains = Boolean(env.VERCEL_DOMAINS_TOKEN && env.VERCEL_PROJECT_ID);
-export const hasWitusInbox = Boolean(env.WITUS_INBOX_URL && env.WITUS_INBOX_HMAC_SECRET);
+export const hasWitusInbox = Boolean(
+  env.INBOX_INGEST_URL && env.INBOX_INGEST_SECRET && env.INBOX_SOURCE_SLUG,
+);
 export const hasWitusSso = Boolean(env.WITUS_OIDC_CLIENT_ID && env.WITUS_OIDC_CLIENT_SECRET);
 export const hasDemoLogin = Boolean(
   env.DEMO_VISITOR_USER_EMAIL &&

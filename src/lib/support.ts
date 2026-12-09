@@ -102,11 +102,17 @@ export async function createThread(args: {
   });
 
   if (result.ok) {
-    // Operator heads-up; content stays out of the payload (PII rule).
-    await sendToInbox("support.thread.created", {
-      threadId: result.data.threadId,
-      tenantId: args.tenantId,
-      category: args.category,
+    // Operator heads-up; content stays out of the payload (PII rule), so no
+    // submitter name or email either. Best effort: sendToInbox never throws and
+    // logs a refusal itself; the thread row is the record.
+    await sendToInbox({
+      form_type: "support-thread",
+      priority: "normal",
+      payload: {
+        thread_id: result.data.threadId,
+        tenant_id: args.tenantId,
+        category: args.category,
+      },
     });
   }
   return result;

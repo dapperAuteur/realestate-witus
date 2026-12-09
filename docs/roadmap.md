@@ -3,7 +3,7 @@ app: realestate
 name: RealEstate.WitUS
 stage: alpha
 url: https://realestate.witus.online
-updated: 2026-10-30
+updated: 2026-12-09
 ---
 
 ## Live now
@@ -40,3 +40,4 @@ updated: 2026-10-30
 - Remaining env values for email, payments and domains (task 05)
 - Landing and roadmap copy review (task 04)
 - Error-monitoring source and uptime monitors (tasks 06 and 07)
+- Support threads reaching the WitUS Inbox: source registration and env values (task 20)

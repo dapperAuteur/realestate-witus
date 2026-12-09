@@ -126,10 +126,12 @@ email). The sender is `src/lib/witus-inbox.ts` and follows the Inbox's signed-we
 - **Shaped to the Inbox's schema first** (`toInboxContract`): a blank name or an email the Inbox
   would refuse is left out instead of sent, because one bad field makes the Inbox refuse the whole
   submission. `isInboxEmail` is the Inbox's own email rule (zod 4), for any form that collects one.
-- **Best effort, never silent.** The thread is saved first and the send never blocks or throws. A
-  refusal is logged as `[witus-inbox] refused form_type=<type> status=<code>` and a network
-  failure as `[witus-inbox] send failed form_type=<type> err=<name>`; no body, email, name or
-  secret is logged. A 4xx is permanent and is not retried.
+- **Best effort, never silent.** The thread is saved first, and the send never throws or undoes
+  it; the request waits for the Inbox for at most 5 seconds. A refusal is logged as
+  `[witus-inbox] refused form_type=<type> status=<code>` and a network failure or timeout as
+  `[witus-inbox] send failed form_type=<type> err=<name>`; no body, email, name or secret is
+  logged. Nothing is retried: a 4xx is a permanent refusal, and for any failure the thread row is
+  the record and that log line is the only sign the heads-up was lost.
 
 Key invariants: [CLAUDE.md](CLAUDE.md). Full context + plan: [HANDOFF.md](HANDOFF.md).
 # realestate-witus

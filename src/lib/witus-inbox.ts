@@ -102,8 +102,9 @@ export function signInboxBody(secret: string, timestamp: string, rawBody: string
 }
 
 /**
- * Sign and POST one submission. Never throws. A 4xx is a permanent refusal (a bad
- * signature, an unregistered slug, or a schema miss), so it is logged and not retried.
+ * Sign and POST one submission. Never throws and never retries: a 4xx is a permanent
+ * refusal (a bad signature, an unregistered slug, or a schema miss), and a 5xx, timeout or
+ * network failure is logged the same way; the caller's saved row stays the record.
  */
 export async function postToInbox(
   config: InboxConfig,

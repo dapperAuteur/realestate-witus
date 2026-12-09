@@ -91,6 +91,25 @@ describe("isInboxEmail (the Inbox's zod 4 email rule)", () => {
       expect(isInboxEmail(address)).toBe(true);
     },
   );
+
+  // Verdicts of the Inbox's own z.string().email().max(255) (zod 4.3.6), run 2026-12-09, for
+  // edges a hand-edited pattern tends to get wrong: a trailing newline, a browser-valid
+  // address with no dot, a digit in the TLD, case, and the exact 255 cap.
+  const at255 = `${"a".repeat(255 - "@example.com".length)}@example.com`;
+  it.each([
+    ["agent@example.com\n", false],
+    [" agent@example.com", false],
+    ["agent@example", false],
+    ["agent@example.c0m", false],
+    ["agent.@example.com", false],
+    ["agent@example.com.", false],
+    ["first&last@example.com", false],
+    ["A.Gent@EXAMPLE.COM", true],
+    [at255, true],
+    [`${at255}m`, false],
+  ])("matches the Inbox's verdict on %j", (address, inboxAccepts) => {
+    expect(isInboxEmail(address)).toBe(inboxAccepts);
+  });
 });
 
 describe("toInboxContract", () => {
@@ -120,9 +139,11 @@ describe("toInboxContract", () => {
   });
 
   it("omits an email the Inbox would refuse and keeps a good one, trimmed", () => {
-    expect(
-      toInboxContract({ form_type: "support-thread", submitter_email: "a@b.c", payload: {} }),
-    ).not.toHaveProperty("submitter_email");
+    for (const email of ["a@b.c", "", "   "]) {
+      expect(
+        toInboxContract({ form_type: "support-thread", submitter_email: email, payload: {} }),
+      ).not.toHaveProperty("submitter_email");
+    }
     expect(
       toInboxContract({
         form_type: "support-thread",
@@ -188,7 +209,7 @@ describe("postToInbox", () => {
 
   it("logs a refusal with the form type and status only, and does not throw", async () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-    const { impl } = fakeFetch(400, { ok: false });
+    const { impl, calls } = fakeFetch(400, { ok: false });
     const result = await postToInbox(
       CONFIG,
       {
@@ -201,6 +222,8 @@ describe("postToInbox", () => {
     );
 
     expect(result).toEqual({ ok: false, reason: "refused", status: 400 });
+    // A 4xx is permanent: one request, no retry.
+    expect(calls).toHaveLength(1);
     expect(errors).toHaveBeenCalledTimes(1);
     const logged = errors.mock.calls[0].map(String).join(" ");
     expect(logged).toContain("support-thread");

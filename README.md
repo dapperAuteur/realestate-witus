@@ -129,9 +129,11 @@ email). The sender is `src/lib/witus-inbox.ts` and follows the Inbox's signed-we
 - **Best effort, never silent.** The thread is saved first, and the send never throws or undoes
   it; the request waits for the Inbox for at most 5 seconds. A refusal is logged as
   `[witus-inbox] refused form_type=<type> status=<code>` and a network failure or timeout as
-  `[witus-inbox] send failed form_type=<type> err=<name>`; no body, email, name or secret is
-  logged. Nothing is retried: a 4xx is a permanent refusal, and for any failure the thread row is
-  the record and that log line is the only sign the heads-up was lost.
+  `[witus-inbox] send failed form_type=<type> err=<name>` (a payload JSON cannot hold, such as a
+  BigInt, as `[witus-inbox] not sent ...`); no body, email, name or secret is logged. A name is
+  capped at 255 characters without cutting an emoji in half. Nothing is retried: a 4xx is a
+  permanent refusal, and for any failure the thread row is the record and that log line is the
+  only sign the heads-up was lost.
 
 Key invariants: [CLAUDE.md](CLAUDE.md). Full context + plan: [HANDOFF.md](HANDOFF.md).
 # realestate-witus

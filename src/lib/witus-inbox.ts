@@ -76,9 +76,21 @@ export function toInboxContract(submission: InboxSubmission): InboxSubmission {
 
   const name =
     typeof submission.submitter_name === "string" ? submission.submitter_name.trim() : "";
-  if (name) shaped.submitter_name = name.slice(0, INBOX_NAME_MAX);
+  if (name) shaped.submitter_name = capText(name, INBOX_NAME_MAX);
 
   return shaped;
+}
+
+/**
+ * Cut text to at most `max` UTF-16 code units (what zod's `.max()` counts) without splitting
+ * an emoji or another character outside the Basic Multilingual Plane in half. A lone half
+ * would reach the Inbox as broken text that its database may refuse.
+ */
+export function capText(text: string, max: number): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const last = cut.charCodeAt(cut.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
 }
 
 export interface InboxConfig {
@@ -94,7 +106,8 @@ export type InboxSendResult =
   | { ok: true; status: number; id?: string }
   | { ok: false; reason: "unconfigured" }
   | { ok: false; reason: "refused"; status: number }
-  | { ok: false; reason: "network" };
+  | { ok: false; reason: "network" }
+  | { ok: false; reason: "unsendable" };
 
 /** The Inbox's signature: hex HMAC-SHA256 over `${timestamp}.${rawBody}`. */
 export function signInboxBody(secret: string, timestamp: string, rawBody: string): string {
@@ -113,8 +126,19 @@ export async function postToInbox(
   now: () => number = Date.now,
 ): Promise<InboxSendResult> {
   const shaped = toInboxContract(submission);
-  // Sign the exact bytes that are sent.
-  const rawBody = JSON.stringify(shaped);
+  let rawBody: string;
+  try {
+    // Sign the exact bytes that are sent. A payload JSON cannot hold (a BigInt, a cycle)
+    // must not throw into the caller, whose row is already saved.
+    rawBody = JSON.stringify(shaped);
+  } catch (error) {
+    console.error(
+      "[witus-inbox] not sent form_type=%s err=%s",
+      shaped.form_type,
+      error instanceof Error ? error.name : "UnknownError",
+    );
+    return { ok: false, reason: "unsendable" };
+  }
   const timestamp = Math.floor(now() / 1000).toString();
   const signature = signInboxBody(config.secret, timestamp, rawBody);
 

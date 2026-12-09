@@ -31,6 +31,7 @@ const {
   INBOX_FORM_TYPES,
   INBOX_FORM_TYPE_MAX,
   isInboxEmail,
+  capText,
   postToInbox,
   sendToInbox,
   toInboxContract,
@@ -136,6 +137,17 @@ describe("toInboxContract", () => {
         payload: {},
       }).submitter_name,
     ).toHaveLength(255);
+  });
+
+  it("never cuts an emoji in half at the 255 cap", () => {
+    // 254 letters, then an emoji (two UTF-16 units): a plain slice(0, 255) keeps only the
+    // emoji's first half, which the Inbox's database may refuse.
+    const name = `${"n".repeat(254)}\u{1F600}tail`;
+    expect(name.slice(0, 255).charCodeAt(254)).toBeGreaterThanOrEqual(0xd800);
+    const shaped = toInboxContract({ form_type: "support-thread", submitter_name: name, payload: {} });
+    expect(shaped.submitter_name).toBe("n".repeat(254));
+    expect(capText(`${"n".repeat(253)}\u{1F600}`, 255)).toBe(`${"n".repeat(253)}\u{1F600}`);
+    expect(capText("short", 255)).toBe("short");
   });
 
   it("omits an email the Inbox would refuse and keeps a good one, trimmed", () => {
@@ -244,6 +256,20 @@ describe("postToInbox", () => {
     const logged = errors.mock.calls[0].map(String).join(" ");
     expect(logged).toContain("TypeError");
     expect(logged).not.toContain("agent@example.com");
+  });
+
+  it("does not throw or send when the payload cannot be serialized", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { impl, calls } = fakeFetch(200);
+    const result = await postToInbox(
+      CONFIG,
+      { form_type: "support-thread", payload: { count: BigInt(1) } },
+      impl,
+    );
+
+    expect(result).toEqual({ ok: false, reason: "unsendable" });
+    expect(calls).toHaveLength(0);
+    expect(errors.mock.calls[0].map(String).join(" ")).toContain("support-thread");
   });
 });
 

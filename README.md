@@ -109,5 +109,31 @@ while Postgres is unreachable, so a green check on `/` proves nothing. `/api/hea
 - Playwright's `webServer` readiness probe also uses this URL, so `pnpm test:e2e` now waits for a
   live database rather than for the process to merely accept connections.
 
+## WitUS Inbox (operator heads-ups)
+
+When agency staff open a support thread, the app tells BAM's WitUS Inbox: form type
+`support-thread`, with the thread id, tenant id and category only (no message text, name or
+email). The sender is `src/lib/witus-inbox.ts` and follows the Inbox's signed-webhook contract
+(`claude/witus-inbox` `docs/webhook-contract.md`).
+
+- **Off until configured.** It sends nothing until all three are set: `INBOX_INGEST_URL` (the
+  Inbox's `/api/ingest` endpoint), `INBOX_SOURCE_SLUG` (this app's entry in the Inbox's
+  `INGEST_SOURCES`, `realestate-witus` unless BAM registered another) and `INBOX_INGEST_SECRET`
+  (that entry's `hmac_secret`). Set them by piping, never by pasting; the steps are an operator
+  task in `plans/user-tasks/`.
+- **Signed like every ecosystem sender:** `X-Witus-Source`, `X-Witus-Timestamp`, and
+  `X-Witus-Signature: sha256=<HMAC-SHA256 of "<timestamp>.<raw body>">`.
+- **Shaped to the Inbox's schema first** (`toInboxContract`): a blank name or an email the Inbox
+  would refuse is left out instead of sent, because one bad field makes the Inbox refuse the whole
+  submission. `isInboxEmail` is the Inbox's own email rule (zod 4), for any form that collects one.
+- **Best effort, never silent.** The thread is saved first, and the send never throws or undoes
+  it; the request waits for the Inbox for at most 5 seconds. A refusal is logged as
+  `[witus-inbox] refused form_type=<type> status=<code>` and a network failure or timeout as
+  `[witus-inbox] send failed form_type=<type> err=<name>` (a payload JSON cannot hold, such as a
+  BigInt, as `[witus-inbox] not sent ...`); no body, email, name or secret is logged. A name is
+  capped at 255 characters without cutting an emoji in half. Nothing is retried: a 4xx is a
+  permanent refusal, and for any failure the thread row is the record and that log line is the
+  only sign the heads-up was lost.
+
 Key invariants: [CLAUDE.md](CLAUDE.md). Full context + plan: [HANDOFF.md](HANDOFF.md).
 # realestate-witus

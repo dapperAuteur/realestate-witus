@@ -51,8 +51,23 @@ test("sign-in page offers the magic-link form", async ({ page }) => {
   await expectAccessible(page);
 });
 
+// Bug 01 (2026-12-14): a mistyped URL used to answer 200 (a soft 404). It must answer
+// a real 404, with the header and its Sign in control in the server's own HTML.
+test("a mistyped URL answers 404 with the header and Sign in", async ({ page }) => {
+  const response = await page.goto(`${PLATFORM}/en/this-does-not-exist`);
+  expect(response?.status()).toBe(404);
+  const html = (await response?.text()) ?? "";
+  expect(html).toMatch(/<header\b/);
+  expect(html).toContain('href="/en/sign-in"');
+  const signIn = page.getByRole("banner").getByRole("link", { name: "Sign in", exact: true });
+  await expect(signIn).toBeVisible();
+  await expect(page.getByRole("contentinfo")).toBeVisible();
+  await expectAccessible(page);
+});
+
 test("unknown pages get a navigable 404", async ({ page }) => {
-  await page.goto(`${PLATFORM}/en/nope`);
+  const response = await page.goto(`${PLATFORM}/en/nope`);
+  expect(response?.status()).toBe(404);
   await expect(page.getByText("There is no page here")).toBeVisible();
   await expect(page.getByRole("link", { name: "Back to home" })).toBeVisible();
   await expectAccessible(page);

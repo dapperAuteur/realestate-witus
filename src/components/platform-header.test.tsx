@@ -54,12 +54,14 @@ describe("PlatformHeader sign-in control", () => {
     expect(en.common.signIn).toBe("Sign in");
   });
 
-  it("the [lang] layout renders PlatformHeader on the platform surface only", () => {
-    const layout = stripComments(read("src/app/[lang]/layout.tsx"));
-    expect(layout).toMatch(/\{onPlatform \? \(\s*<PlatformHeader\b/);
-    expect(layout).toMatch(/signedIn=\{Boolean\(user\)\}/);
-    expect(layout).toMatch(/isPlatformHost\(/);
+  it("the shared shell renders PlatformHeader on the platform surface only", () => {
+    // SiteChrome is the [lang] layout's shell, also drawn by the root not-found.
+    expect(read("src/app/[lang]/layout.tsx")).toMatch(/<SiteChrome\b/);
+    const chrome = stripComments(read("src/components/site-chrome.tsx"));
+    expect(chrome).toMatch(/\{onPlatform \? \(\s*<PlatformHeader\b/);
+    expect(chrome).toMatch(/signedIn=\{Boolean\(user\)\}/);
+    expect(chrome).toMatch(/isPlatformHost\(/);
     // Agency tenant pages keep their own header.
-    expect(layout).toMatch(/<TenantHeader\b/);
+    expect(chrome).toMatch(/<TenantHeader\b/);
   });
 });

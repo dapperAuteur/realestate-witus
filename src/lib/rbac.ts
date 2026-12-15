@@ -41,22 +41,22 @@ export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
   };
 });
 
-export async function getMembership(
-  tenantId: string,
-  userId: string,
-): Promise<TenantRole | null> {
-  const [row] = await db()
-    .select({ role: tenantMemberships.role })
-    .from(tenantMemberships)
-    .where(
-      and(
-        eq(tenantMemberships.tenantId, tenantId),
-        eq(tenantMemberships.userId, userId),
-      ),
-    )
-    .limit(1);
-  return (row?.role as TenantRole) ?? null;
-}
+/** The user's role on this tenant for this request, memoized. Null when not a member. */
+export const getMembership = cache(
+  async (tenantId: string, userId: string): Promise<TenantRole | null> => {
+    const [row] = await db()
+      .select({ role: tenantMemberships.role })
+      .from(tenantMemberships)
+      .where(
+        and(
+          eq(tenantMemberships.tenantId, tenantId),
+          eq(tenantMemberships.userId, userId),
+        ),
+      )
+      .limit(1);
+    return (row?.role as TenantRole) ?? null;
+  },
+);
 
 /**
  * The signed-in user's role on this tenant, or null when signed out / not a

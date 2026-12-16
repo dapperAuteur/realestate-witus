@@ -33,8 +33,11 @@ which strip decisions (roles, flags, theme keys, disabled password auth) not to 
   `git branch --show-current` before EVERY commit. Guard: `git config core.hooksPath .githooks`.
   Branch → commit → push → stop; BAM merges via GitHub UI. Conventional Commits.
 - **Operator tasks are repo-local:** `plans/user-tasks/NN-slug.md` + 00-descriptions.md
-  index, explicit step-by-step. Every migration files a run-migration task — BAM runs
-  `pnpm db:migrate`; an unapplied merged migration 500s the next deploy.
+  index, explicit step-by-step. Migrations run on merge to `main` from
+  `.github/workflows/migrate-production.yml` (runbook: `docs/01-operations.md`); keep them
+  additive, since Vercel deploys the same push in parallel. File a run-migration task only
+  while the `NEON_DIRECT_URL` secret is unset or a migration needs a hand step: an unapplied
+  merged migration 500s the next deploy.
 - **UI:** copyable values get click-to-copy + numbered instructions; action buttons never
   disappear after use; signed-in state + door to admin/platform visible where applicable.
 - **Conventions:** `{ok,data}|{ok,error,code}` envelope; Tailwind only, slate-* neutrals;

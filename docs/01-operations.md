@@ -56,7 +56,9 @@ unset STORAGE_DATABASE_URL
 
 Expected output: `Reading config file '.../drizzle.config.ts'`, `Using '@neondatabase/serverless' driver for
 database querying`, then `[✓] migrations applied successfully!`. The same lines print when there was nothing
-to apply. With no `STORAGE_DATABASE_URL` in the shell it stops with `db:migrate:prod reads
+to apply. The script also sets `DOTENV_CONFIG_PATH=/dev/null`, because drizzle-kit loads a `.env` file on its own before the
+config runs; without that setting a laptop run with a `.env` present could take the string from the file instead of the
+shell. With no `STORAGE_DATABASE_URL` in the shell it stops with `db:migrate:prod reads
 STORAGE_DATABASE_URL from the shell (no .env file) and it is not set.` and applies nothing.
 
 To see what production has, with the same value in the shell:

@@ -66,7 +66,8 @@ pnpm dev
 | `pnpm dev` / `build` / `start` | Next.js |
 | `pnpm typecheck` / `test` | tsc / Vitest (Neon integration tests skip without a DB URL) |
 | `pnpm lint` | ESLint, then the em-dash guard (`pnpm check:em-dashes`) on user-visible copy |
-| `pnpm db:generate` / `db:migrate` | Drizzle migrations (prod runs are BAM's, via user-task) |
+| `pnpm db:generate` / `db:migrate` | Drizzle migrations; `db:migrate` targets the database `.env` / `.env.local` names (local) |
+| `pnpm db:migrate:prod` | Apply migrations to the `STORAGE_DATABASE_URL` in the shell, no `.env` file; production runs it from `.github/workflows/migrate-production.yml` on merge to `main` (see `docs/01-operations.md`) |
 
 ## Error monitoring (Better Stack)
 

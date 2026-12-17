@@ -1,0 +1,107 @@
+# Migrate the production database after a merge to main, so nobody pastes a connection string.
+# Post-deploy automation rule (gemini/witus CLAUDE.md, shared rules v9); copied from ride-wit-us.
+#
+# Runs when a push to main changes a migration or the Drizzle config, and on demand (Actions ->
+# "Migrate production database" -> Run workflow). It reads one repository secret,
+# NEON_DIRECT_URL: the Neon DIRECT (unpooled) connection string for the production branch of the
+# Neon project real-estate-witus-db (soft-rain-64988188). The job hands it to `pnpm db:migrate:prod`
+# (drizzle-kit migrate with DB_MIGRATE_PROD=1) as STORAGE_DATABASE_URL, the name drizzle.config.ts
+# reads in that mode; the config loads no .env file then. Set the secret once without copying
+# the value (docs/01-operations.md, "Production migrations"):
+#   neon connection-string main --project-id soft-rain-64988188 | gh secret set NEON_DIRECT_URL --repo dapperAuteur/realestate-witus
+# The job fails closed when the secret is missing.
+#
+# This repository is public, so its Actions logs are public too. GitHub masks the whole secret in
+# every log line; the first step also masks the password on its own, in case a driver error prints
+# it without the rest of the string. The summary never prints a host or a driver error.
+#
+# Safe to run twice: drizzle-kit migrate applies only journal entries newer than the newest row in
+# drizzle.__drizzle_migrations, so a second run changes nothing.
+#
+# Timing: Vercel deploys the same push in parallel. Keep migrations additive (new tables, new
+# nullable columns) so the old code keeps working while this runs.
+name: Migrate production database
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/db/migrations/**"
+      - "drizzle.config.ts"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: migrate-production
+  # Never cancel a migration halfway: a second merge waits for the first run to finish.
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require NEON_DIRECT_URL
+        env:
+          NEON_DIRECT_URL: ${{ secrets.NEON_DIRECT_URL }}
+        run: |
+          if [ -z "$NEON_DIRECT_URL" ]; then
+            echo "::error::Set the repository secret NEON_DIRECT_URL (see docs/01-operations.md, Production migrations)."
+            exit 1
+          fi
+          node -e 'try { const p = new URL(process.env.NEON_DIRECT_URL).password; if (p) console.log(p + "\n" + decodeURIComponent(p)); } catch {}' |
+            sort -u | while IFS= read -r part; do
+              if [ -n "$part" ]; then echo "::add-mask::$part"; fi
+            done
+
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      # Node 24, matching ci.yml.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Migrate
+        id: migrate
+        env:
+          STORAGE_DATABASE_URL: ${{ secrets.NEON_DIRECT_URL }}
+        run: pnpm db:migrate:prod
+
+      - name: Summary
+        if: always() && steps.migrate.outcome != 'skipped'
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DIRECT_URL }}
+          PGCONNECT_TIMEOUT: "15"
+          MIGRATE_OUTCOME: ${{ steps.migrate.outcome }}
+        run: |
+          files=$(ls -1 src/db/migrations/*.sql | wc -l | tr -d ' ')
+          journal=$(node -e 'const e = require("./src/db/migrations/meta/_journal.json").entries.at(-1); console.log(e.tag + " " + e.when)')
+          latest_tag=${journal% *}
+          latest_when=${journal##* }
+          rows=$(psql "$DATABASE_URL" -X -A -t -c "select count(*) || ' ' || coalesce(max(created_at)::text, 'none') from drizzle.__drizzle_migrations" 2>/dev/null) || rows=""
+          {
+            echo "### Production migrations (real-estate-witus-db)"
+            echo
+            echo "- Migrate step: $MIGRATE_OUTCOME"
+            echo "- Migration files in the repo: $files (latest \`$latest_tag\`, journal when $latest_when)"
+            if [ -n "$rows" ]; then
+              echo "- Rows in drizzle.__drizzle_migrations: ${rows% *} (newest created_at ${rows##* })"
+              if [ "${rows##* }" = "$latest_when" ]; then
+                echo "- Up to date: yes, the newest row is the repo's latest migration"
+              else
+                echo "- Up to date: NO, the newest row is not the repo's latest migration"
+              fi
+            else
+              echo "- Rows in drizzle.__drizzle_migrations: (could not read the history table)"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

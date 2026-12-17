@@ -12,6 +12,7 @@
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:migrate:prod": "DB_MIGRATE_PROD=1 DOTENV_CONFIG_PATH=/dev/null drizzle-kit migrate",
     "db:studio": "drizzle-kit studio",
     "seed:tenants": "tsx --env-file=.env.local scripts/seed-tenants.ts",
     "seed:demo": "tsx --env-file=.env.local scripts/seed-demo.ts",
